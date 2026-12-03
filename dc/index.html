@@ -1,0 +1,434 @@
+<!-- ... existing code ... -->
+    <title>NEXUS // 次世代全息語音與畫面分享終端</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PeerJS 自動信令配對引擎 (免後端伺服器即可用房號自動連線) -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<!-- ... existing code ... -->
+                <!-- 語音與實況頻道列表 -->
+                <div>
+                    <div class="px-2 mb-2 flex items-center justify-between text-[11px] font-cyber tracking-wider text-nx-muted uppercase">
+                        <span>// 語音與直播房間</span>
+                        <button onclick="openCreateChannelModal('voice')" title="新增語音房間" class="text-nx-cyan hover:text-white transition">
+                            <i class="fa-solid fa-plus"></i>
+                        </button>
+                    </div>
+                    
+                    <div id="voice-channel-list" class="space-y-1.5">
+                        <!-- 由 JS 動態渲染語音房間 -->
+                    </div>
+
+                    <!-- 頻道內成員列表 (顯示在目前加入的房間下方) -->
+                    <div id="voice-members-box" class="hidden mt-2.5 pl-3 space-y-2 border-l-2 border-nx-cyan/30 ml-3">
+                        <!-- 本地用戶 -->
+                        <div class="flex items-center justify-between py-1 px-2 rounded-lg bg-white/5">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <div id="side-local-avatar" class="w-6 h-6 rounded-full bg-gradient-to-tr from-nx-cyan to-nx-purple flex items-center justify-center text-[11px] font-bold text-black shrink-0 transition-all">
+                                    指
+                                </div>
+                                <span id="side-local-name" class="text-xs font-medium text-white truncate">指揮官 (我)</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span id="side-live-tag" class="hidden px-1.5 py-0.2 rounded bg-nx-red text-white text-[9px] font-cyber font-bold animate-pulse">LIVE</span>
+                                <i id="side-mic-icon" class="fa-solid fa-microphone text-xs text-nx-cyan"></i>
+                            </div>
+                        </div>
+
+                        <!-- 遠端好友 -->
+                        <div id="side-remote-row" class="hidden flex items-center justify-between py-1 px-2 rounded-lg bg-white/5">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <div class="w-6 h-6 rounded-full bg-gradient-to-tr from-nx-green to-emerald-600 flex items-center justify-center text-[11px] font-bold text-black shrink-0">
+                                    友
+                                </div>
+                                <span id="side-remote-name" class="text-xs font-medium text-white truncate">連線好友</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span id="side-remote-live" class="hidden px-1.5 py-0.2 rounded bg-nx-red text-white text-[9px] font-cyber font-bold">LIVE</span>
+                                <i class="fa-solid fa-microphone text-xs text-nx-green"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+<!-- ... existing code ... -->
+                    <!-- 卡片 3: 遠端好友語音節點 -->
+                    <div id="card-remote-user" class="hidden w-full h-full min-h-[160px] glass-card rounded-2xl flex flex-col items-center justify-center relative overflow-hidden">
+                        <div class="absolute top-3 left-3 text-[10px] font-cyber text-nx-green">PEER_02</div>
+                        <div class="w-20 h-20 rounded-full bg-gradient-to-tr from-nx-green to-emerald-500 p-[2px]">
+                            <div class="w-full h-full rounded-full bg-nx-bg flex items-center justify-center text-white text-2xl font-bold">
+                                友
+                            </div>
+                        </div>
+                        <audio id="remote-audio" autoplay></audio>
+                        <div class="mt-3 px-3 py-1 rounded-full bg-black/50 border border-white/10 flex items-center gap-2 text-xs font-medium text-white">
+                            <i class="fa-solid fa-microphone text-nx-green"></i>
+                            <span id="stage-remote-name">連線好友</span>
+                        </div>
+                    </div>
+<!-- ... existing code ... -->
+    <!-- ==========================================
+         一鍵房號自動連線視窗 (PeerJS Auto-Connect Modal)
+    =========================================== -->
+    <div id="p2p-modal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-lg rounded-3xl border border-nx-cyan/30 shadow-[0_0_50px_rgba(0,243,255,0.2)] overflow-hidden flex flex-col">
+            
+            <div class="px-6 py-4 bg-black/40 border-b border-white/10 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-satellite-dish text-nx-cyan"></i>
+                    <h3 class="font-bold text-white text-base">一鍵房號自動連線 (免貼代碼)</h3>
+                </div>
+                <button onclick="closeP2PModal()" class="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/15 text-nx-muted hover:text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5 text-sm">
+                <!-- 連線狀態燈 -->
+                <div class="flex items-center justify-between p-3.5 rounded-2xl bg-black/40 border border-white/5">
+                    <div class="flex items-center gap-2.5">
+                        <span id="p2p-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                        <span id="p2p-status" class="text-xs font-medium text-white">正在向雲端信令節點註冊專屬房號...</span>
+                    </div>
+                </div>
+
+                <!-- 你的專屬房號 (分享給朋友) -->
+                <div class="p-4 rounded-2xl bg-white/5 border border-nx-cyan/30 space-y-2.5">
+                    <div class="text-xs font-cyber text-nx-cyan flex items-center justify-between">
+                        <span>YOUR ROOM ID // 你的專屬連線房號</span>
+                        <span class="text-[10px] text-nx-muted">傳給朋友即可自動連入</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input id="my-peer-id" type="text" readonly value="生成中..." class="flex-1 bg-nx-bg border border-white/15 rounded-xl px-3.5 py-2.5 font-cyber text-base font-bold text-nx-cyan tracking-widest outline-none">
+                        <button onclick="copyText('my-peer-id')" class="px-4 py-2.5 rounded-xl bg-nx-cyan text-black font-bold text-xs hover:bg-cyan-300 transition shrink-0">
+                            <i class="fa-solid fa-copy mr-1"></i>複製房號
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 輸入朋友的房號直接連線 -->
+                <form onsubmit="connectToFriendPeer(event)" class="p-4 rounded-2xl bg-white/5 border border-nx-purple/30 space-y-3">
+                    <div class="text-xs font-cyber text-nx-purple">JOIN FRIEND // 輸入朋友的房號直接通話</div>
+                    <div class="flex items-center gap-2">
+                        <input id="friend-peer-id" type="text" required placeholder="例如：NX-8492" class="flex-1 bg-nx-bg border border-white/15 focus:border-nx-purple rounded-xl px-3.5 py-2.5 font-cyber text-sm text-white uppercase tracking-wider outline-none">
+                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-nx-purple to-pink-600 text-white font-bold text-xs hover:opacity-90 transition shrink-0 shadow-lg">
+                            立即連線
+                        </button>
+                    </div>
+                </form>
+
+                <!-- 進階重置選項 -->
+                <div class="pt-1 flex items-center justify-between text-[11px] text-nx-muted">
+                    <span>所有建立的伺服器與房間已自動儲存於本機</span>
+                    <button type="button" onclick="resetWorkspaceStorage()" class="text-nx-red hover:underline">重置預設伺服器</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * NEXUS 多伺服器、多房間架構與 PeerJS 自動連線引擎
+         */
+        const STORAGE_KEY = 'nexus_dc_workspace_v1';
+
+        const defaultServers = [
+            {
+                id: 'srv-main',
+                name: '我的賽博指揮艙',
+                color: 'from-nx-cyan to-blue-600',
+                voiceChannels: [
+                    { id: 'vc-core', name: '核心語音與直播房' },
+                    { id: 'vc-chill', name: '深夜掛機音樂房' }
+                ],
+                textChannels: [
+                    { id: 'txt-general', name: '綜合情報頻道' },
+                    { id: 'txt-clips', name: '實況精華分享' }
+                ]
+            },
+            {
+                id: 'srv-squad',
+                name: 'APEX 競技戰隊',
+                color: 'from-nx-purple to-pink-600',
+                voiceChannels: [
+                    { id: 'vc-rank1', name: '排位衝分 1 房' },
+                    { id: 'vc-rank2', name: '排位衝分 2 房' }
+                ],
+                textChannels: [
+                    { id: 'txt-tactics', name: '戰術與組隊公告' }
+                ]
+            }
+        ];
+
+        const state = {
+            username: '指揮官 (我)',
+            activeServerId: 'srv-main',
+            activeTextChannelId: 'txt-general',
+            activeVoiceChannelId: null,
+            servers: JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultServers,
+            messagesByChannel: {
+                'txt-general': [
+                    { type: 'system', text: '歡迎進入 NEXUS！現在支援「一鍵房號自動連線」，點擊右上角「建立好友連線」即可取得你的專屬 4 位數房號。' }
+                ]
+            },
+            inVoice: false,
+            micMuted: false,
+            deafened: false,
+            isSharingScreen: false,
+            stageVisible: true,
+            focusedCardId: null,
+            localAudioStream: null,
+            localScreenStream: null,
+            mockScreenInterval: null,
+            audioContext: null,
+            analyser: null,
+            animationFrameId: null,
+            // PeerJS 自動信令物件
+            peer: null,
+            myPeerId: '',
+            dataConn: null,
+            mediaCall: null,
+            screenCall: null
+        };
+
+        function saveServersToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state.servers));
+            } catch (e) {}
+        }
+
+        function resetWorkspaceStorage() {
+            localStorage.removeItem(STORAGE_KEY);
+            state.servers = JSON.parse(JSON.stringify(defaultServers));
+            state.activeServerId = 'srv-main';
+            state.activeTextChannelId = 'txt-general';
+            renderWorkspace();
+            showToast('已恢復為預設伺服器配置', 'info');
+        }
+<!-- ... existing code ... -->
+            state.activeServerId = newSrvId;
+            state.activeTextChannelId = defaultTxtId;
+            saveServersToStorage();
+            closeCreateServerModal();
+            renderWorkspace();
+            showToast(`成功建立伺服器「${name}」！`, 'success');
+        }
+<!-- ... existing code ... -->
+            if (type === 'voice') {
+                const vcId = 'vc-' + Date.now();
+                server.voiceChannels.push({ id: vcId, name: name });
+                saveServersToStorage();
+                closeCreateChannelModal();
+                renderWorkspace();
+                showToast(`已開設語音房間「${name}」`, 'success');
+                joinVoiceChannel(vcId, name);
+            } else {
+                const txtId = 'txt-' + Date.now();
+                server.textChannels.push({ id: txtId, name: name });
+                state.messagesByChannel[txtId] = [
+                    { type: 'system', text: `歡迎來到新建立的文字頻道「#${name}」。` }
+                ];
+                state.activeTextChannelId = txtId;
+                saveServersToStorage();
+                closeCreateChannelModal();
+                renderWorkspace();
+                showToast(`已開設文字頻道「#${name}」`, 'success');
+            }
+        }
+<!-- ... existing code ... -->
+            renderWorkspace();
+            updateStageVisibility();
+            appendSystemMessage(`${state.username} 加入了語音房間「${channelName}」。`);
+
+            // 若已與好友連線，自動將語音串流發送給對方
+            if (state.dataConn && state.dataConn.open && state.localAudioStream) {
+                const call = state.peer.call(state.dataConn.peer, state.localAudioStream, { metadata: { streamType: 'audio' } });
+                bindMediaCallEvents(call, 'audio');
+            }
+        }
+<!-- ... existing code ... -->
+            const track = stream.getVideoTracks()[0];
+            if (track) track.onended = () => stopScreenShare();
+
+            // 若已與好友連線，自動將螢幕畫面串流推播給對方
+            if (state.dataConn && state.dataConn.open && state.peer) {
+                const screenCall = state.peer.call(state.dataConn.peer, stream, { metadata: { streamType: 'screen' } });
+                state.screenCall = screenCall;
+            }
+
+            document.getElementById('card-local-screen').classList.remove('hidden');
+<!-- ... existing code ... -->
+            appendChatBubble(state.username, text, true);
+            input.value = '';
+
+            if (state.dataConn && state.dataConn.open) {
+                state.dataConn.send({
+                    type: 'chat',
+                    sender: state.username,
+                    text: text
+                });
+            }
+        }
+<!-- ... existing code ... -->
+            if (state.focusedCardId === cardId) {
+                state.focusedCardId = null;
+                grid.classList.add('sm:grid-cols-2');
+                cards.forEach(c => {
+                    if (c.id === 'card-local-user') c.classList.remove('hidden');
+                    if (c.id === 'card-local-screen' && state.isSharingScreen) c.classList.remove('hidden');
+                    if (c.id === 'card-remote-user' && state.dataConn && state.dataConn.open) c.classList.remove('hidden');
+                    if (c.id === 'card-remote-screen' && document.getElementById('remote-screen-video').srcObject) c.classList.remove('hidden');
+                });
+                target.querySelector('button').innerHTML = '<i class="fa-solid fa-expand"></i> 聚焦放大';
+            } else {
+<!-- ... existing code ... -->
+        /**
+         * 8. PeerJS 自動信令連線引擎 (輸入房號即可自動語音 + 畫面分享 + 聊天)
+         */
+        function initPeerAutoEngine() {
+            if (typeof Peer === 'undefined') {
+                document.getElementById('p2p-status').textContent = '離線模式：無法載入 PeerJS 信令庫';
+                return;
+            }
+            const randomCode = 'NX-' + Math.floor(1000 + Math.random() * 9000);
+            const peer = new Peer(randomCode, {
+                config: {
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' },
+                        { urls: 'stun:stun1.l.google.com:19302' }
+                    ]
+                }
+            });
+            state.peer = peer;
+
+            peer.on('open', (id) => {
+                state.myPeerId = id;
+                const idInput = document.getElementById('my-peer-id');
+                if (idInput) idInput.value = id;
+                document.getElementById('p2p-dot').className = 'w-2.5 h-2.5 rounded-full bg-nx-green';
+                document.getElementById('p2p-status').textContent = `雲端就緒 // 你的房號：${id}`;
+            });
+
+            // 接收好友的文字資料通道
+            peer.on('connection', (conn) => {
+                setupDataConnection(conn);
+                showToast(`好友 (${conn.peer}) 已連入你的房間！`, 'success');
+            });
+
+            // 接收好友的語音或螢幕分享串流
+            peer.on('call', async (call) => {
+                if (!state.inVoice) await joinVoiceChannel();
+                const streamType = call.metadata?.streamType || 'audio';
+
+                // 若為語音通話，回傳自己的麥克風串流給對方
+                if (streamType === 'audio' && state.localAudioStream) {
+                    call.answer(state.localAudioStream);
+                } else {
+                    call.answer();
+                }
+                bindMediaCallEvents(call, streamType);
+            });
+
+            peer.on('error', (err) => {
+                console.warn('PeerJS 提示:', err);
+                showToast(`連線提示：${err.type === 'peer-unavailable' ? '找不到該房號，請確認朋友已開啟網頁' : err.message}`, 'error');
+            });
+        }
+
+        async function connectToFriendPeer(e) {
+            e.preventDefault();
+            const targetId = document.getElementById('friend-peer-id').value.trim().toUpperCase();
+            if (!targetId) return;
+            if (targetId === state.myPeerId) return showToast('不能連線到自己的房號喔！', 'warn');
+
+            if (!state.inVoice) await joinVoiceChannel();
+            showToast(`正在呼叫房號 ${targetId}...`, 'info');
+
+            // 1. 建立文字聊天通道
+            const conn = state.peer.connect(targetId);
+            setupDataConnection(conn);
+
+            // 2. 發起語音通話串流
+            if (state.localAudioStream) {
+                const call = state.peer.call(targetId, state.localAudioStream, { metadata: { streamType: 'audio' } });
+                bindMediaCallEvents(call, 'audio');
+            }
+
+            // 3. 若目前正在分享螢幕，一併推送畫面給好友
+            if (state.isSharingScreen && state.localScreenStream) {
+                const screenCall = state.peer.call(targetId, state.localScreenStream, { metadata: { streamType: 'screen' } });
+                state.screenCall = screenCall;
+            }
+        }
+
+        function setupDataConnection(conn) {
+            state.dataConn = conn;
+            conn.on('open', () => {
+                document.getElementById('p2p-dot').className = 'w-2.5 h-2.5 rounded-full bg-nx-green animate-ping';
+                document.getElementById('p2p-status').textContent = `已與好友 (${conn.peer}) 建立即時通道！`;
+                document.getElementById('side-remote-row').classList.remove('hidden');
+                document.getElementById('card-remote-user').classList.remove('hidden');
+                document.getElementById('side-remote-name').textContent = `好友 (${conn.peer})`;
+                document.getElementById('stage-remote-name').textContent = `好友 (${conn.peer})`;
+                closeP2PModal();
+                appendSystemMessage(`已與好友 [${conn.peer}] 成功連線！`);
+
+                // 若對方剛連入而我方正在分享畫面，自動推流給對方
+                if (state.isSharingScreen && state.localScreenStream && state.peer) {
+                    state.peer.call(conn.peer, state.localScreenStream, { metadata: { streamType: 'screen' } });
+                }
+            });
+
+            conn.on('data', (data) => {
+                if (data && data.type === 'chat') {
+                    appendChatBubble(data.sender || conn.peer, data.text, false);
+                }
+            });
+
+            conn.on('close', () => {
+                document.getElementById('side-remote-row').classList.add('hidden');
+                document.getElementById('card-remote-user').classList.add('hidden');
+                document.getElementById('card-remote-screen').classList.add('hidden');
+                showToast('好友已離開連線', 'warn');
+            });
+        }
+
+        function bindMediaCallEvents(call, streamType) {
+            call.on('stream', (remoteStream) => {
+                document.getElementById('side-remote-row').classList.remove('hidden');
+                document.getElementById('card-remote-user').classList.remove('hidden');
+
+                const hasVideo = remoteStream.getVideoTracks().length > 0 || streamType === 'screen';
+                if (hasVideo) {
+                    const video = document.getElementById('remote-screen-video');
+                    video.srcObject = remoteStream;
+                    document.getElementById('card-remote-screen').classList.remove('hidden');
+                    document.getElementById('side-remote-live').classList.remove('hidden');
+                    state.stageVisible = true;
+                    updateStageVisibility();
+                    showToast('好友正在分享螢幕畫面！', 'success');
+                } else {
+                    const audio = document.getElementById('remote-audio');
+                    audio.srcObject = remoteStream;
+                    audio.muted = state.deafened;
+                    showToast('已接通好友語音！', 'success');
+                }
+            });
+        }
+
+        function copyText(id) {
+            const el = document.getElementById(id);
+            if (!el || !el.value) return showToast('尚無內容可複製', 'warn');
+            el.select();
+            document.execCommand('copy');
+            showToast(`已複製：${el.value}`, 'success');
+        }
+<!-- ... existing code ... -->
+        // 頁面載入後初始化預設伺服器與 PeerJS 自動連線引擎
+        window.addEventListener('DOMContentLoaded', () => {
+            renderWorkspace();
+            initPeerAutoEngine();
+        });
+    </script>
+</body>
+</html>
